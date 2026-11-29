@@ -59,8 +59,7 @@ public class ChaveMestra extends Item
      * @return A mensagem informando a durabilidade da chave encontrada.
      */
     @Override
-    public String aoDescobrir(Jogo jogo)
-    {
+    public String aoDescobrir(Jogo jogo){
         jogo.getCacador().receberChave(this);
         return "Voce encontrou a chave mestra! Durabilidade: " + durabilidade;
     }

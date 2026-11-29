@@ -1,44 +1,44 @@
 /**
  * Esta classe eh parte da aplicacao "World of Zuul".
- * "World of Zuul" eh um jogo de aventura muito simples, baseado em texto.  
+ * "World of Zuul" eh um jogo de aventura muito simples, baseado em texto.
  *
- * Essa classe guarda informacoes sobre um comando que foi digitado pelo 
- * usuario. Um comando atualmente consiste em duas strings: uma palavra
- * de comando e uma segunda palavra (por exemplo, se o campo for "pegar
- * mapa", entao as duas strings obviamente serao "pegar" e "mapa").
- * 
- * Isso eh usado assim: comandos ja estao validados como comandos validos
- * Se o usuario entrou um comando invalido (uma palavra que nao eh
- * conhecida) entao o a palavra de comando eh <null>.
+ * Essa classe guarda informacoes sobre um comando que foi digitado pelo
+ * usuario. Um comando consiste em duas strings: uma palavra de comando e
+ * um argumento opcional (por exemplo, em "ir Area de Servico", a palavra
+ * de comando eh "ir" e o argumento eh "Area de Servico").
  *
- * Se o comando tem so uma palavra, a segunda palavra eh <null>
- * 
+ * Os comandos armazenados ja passam por validacao previa. Se o usuario
+ * digitou um comando invalido (uma palavra desconhecida), a palavra de
+ * comando sera {@code null}. Se o comando nao possuir argumento, o
+ * atributo argumento sera {@code null}.
+ *
  * @author  Michael Kölling and David J. Barnes (traduzido por Julio Cesar Alves)
  * @version 2011.07.31 (2016.02.01)
  */
+public class Comando {
 
-public class Comando
-{
     private String palavraDeComando;
-    private String segundaPalavra;
+    private String argumento;
 
     /**
-     * Cria um objeto comando. Primeira e segunda palavra devem ser 
-     * fornecidas, mas qualquer uma (ou ambas) podem ser null.
-     * @param primeiraPalavra A primeira palavra do comando. Null se
-     * 						  o comando nao foi reconhecido
-     * @param segundaPalavra A segunda palavra do comando.
+     * Cria um objeto Comando. A palavra de comando e o argumento devem ser
+     * fornecidos, mas qualquer um deles (ou ambos) pode ser {@code null}.
+     *
+     * @param primeiraPalavra A primeira palavra do comando, ou {@code null} se
+     *                        o comando nao foi reconhecido.
+     * @param argumento       O argumento do comando, ou {@code null} se nao houver.
      */
-    public Comando(String primeiraPalavra, String segundaPalavra)
+    public Comando(String primeiraPalavra, String argumento)
     {
         palavraDeComando = primeiraPalavra;
-        this.segundaPalavra = segundaPalavra;
+        this.argumento = argumento;
     }
 
     /**
      * Retorna a palavra de comando (a primeira palavra) deste comando.
-     * Se o comando nao foi entendido, o resultado eh null.
-     * @return A palavra de comando.
+     * Se o comando nao foi entendido, o resultado eh {@code null}.
+     *
+     * @return A palavra de comando, ou {@code null} se for desconhecido.
      */
     public String getPalavraDeComando()
     {
@@ -46,16 +46,19 @@ public class Comando
     }
 
     /**
-     * @return A segunda palavra deste comando. Retorna null se 
-     * nao existe segunda palavra.
+     * Retorna o argumento associado a este comando.
+     *
+     * @return O argumento do comando, ou {@code null} se nao existir argumento.
      */
-    public String getSegundaPalavra()
+    public String getArgumento()
     {
-        return segundaPalavra;
+        return argumento;
     }
 
     /**
-     * @return true se o comando nao foi entendido.
+     * Verifica se o comando eh desconhecido (nao foi reconhecido).
+     *
+     * @return {@code true} se o comando nao foi entendido, {@code false} caso contrario.
      */
     public boolean ehDesconhecido()
     {
@@ -63,11 +66,12 @@ public class Comando
     }
 
     /**
-     * @return true se o comando tem uma segunda palavra.
+     * Verifica se o comando possui um argumento.
+     *
+     * @return {@code true} se o comando tiver um argumento, {@code false} caso contrario.
      */
-    public boolean temSegundaPalavra()
+    public boolean temArgumento()
     {
-        return (segundaPalavra != null);
+        return (argumento != null);
     }
 }
-

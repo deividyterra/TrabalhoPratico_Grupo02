@@ -34,8 +34,7 @@ public class Gabarito
     /**
      * Cria um gabarito que sera gravado no caminho padrao.
      */
-    public Gabarito()
-    {
+    public Gabarito(){
         this(CAMINHO_PADRAO);
     }
 
@@ -55,8 +54,7 @@ public class Gabarito
      * @param chave O nome do registro (por exemplo, "tesouro").
      * @param valor O valor do registro (por exemplo, "Cozinha").
      */
-    public void definir(String chave, String valor)
-    {
+    public void definir(String chave, String valor){
         registros.put(chave, valor);
     }
 
@@ -65,8 +63,7 @@ public class Gabarito
      * @param chave O nome do registro (por exemplo, "tentativas").
      * @param valor O valor numerico do registro.
      */
-    public void definir(String chave, int valor)
-    {
+    public void definir(String chave, int valor){
         registros.put(chave, String.valueOf(valor));
     }
 

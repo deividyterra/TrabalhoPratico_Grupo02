@@ -44,8 +44,7 @@ public class Dica extends Item
      * @return A mensagem informando que uma dica foi encontrada.
      */
     @Override
-    public String aoDescobrir(Jogo jogo)
-    {
+    public String aoDescobrir(Jogo jogo){
         jogo.adicionarDica(getTexto());
         return "Voce encontrou uma dica: " + getTexto();
     }

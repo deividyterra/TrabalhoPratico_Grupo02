@@ -1,91 +1,191 @@
+import java.text.Normalizer;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
- * Classe Ambiente - um ambiente em um jogo adventure.
+ * Classe Ambiente - representa um ambiente em um jogo adventure.
  *
- * Esta classe eh parte da aplicacao "World of Zuul".
- * "World of Zuul" eh um jogo de aventura muito simples, baseado em texto.  
+ * Esta classe faz parte da aplicacao "World of Zuul", um jogo de aventura
+ * simples baseado em texto.
  *
- * Um "Ambiente" representa uma localizacao no cenario do jogo. Ele eh
- * conectado aos outros ambientes atraves de saidas. As saidas sao
- * nomeadas como norte, sul, leste e oeste. Para cada direcao, o ambiente
- * guarda uma referencia para o ambiente vizinho, ou null se nao ha
- * saida naquela direcao.
- * 
- * @author  Michael Kölling and David J. Barnes (traduzido por Julio Cesar Alves)
+ * Um "Ambiente" representa uma localizacao no cenario do jogo, contendo nome,
+ * descricao, posicao no mapa, possiveis itens ou tesouros e conexoes com
+ * ambientes vizinhos atraves de portas.
+ *
+ * @author Michael Kölling and David J. Barnes (traduzido por Julio Cesar Alves)
  * @version 2011.07.31 (2016.02.01)
  */
-public class Ambiente 
-{
+public class Ambiente {
+    private String nome;
     private String descricao;
-    private Ambiente saidaNorte;
-    private Ambiente saidaSul;
-    private Ambiente saidaLeste;
-    private Ambiente saidaOeste;
+    private Posicao posicao;
+    private Map<String, Porta> saidas;
+    private Item item;
+    private Tesouro tesouro;
+    private boolean visitado;
 
     /**
-     * Cria um ambiente com a "descricao" passada. Inicialmente, ele
-     * nao tem saidas. "descricao" eh algo como "uma cozinha" ou jardim"
-     * @param descricao A descricao do ambiente.
+     * Cria um ambiente com o nome, a descricao e a posicao informados.
+     * Inicialmente, o ambiente nao possui saidas, item, tesouro e nao foi visitado.
+     *
+     * @param nome      O nome do ambiente (ex.: "Cozinha").
+     * @param descricao A descricao do ambiente (ex.: "uma cozinha ampla").
+     * @param posicao   A posicao do ambiente no mapa do jogo.
      */
-    public Ambiente(String descricao) 
-    {
+    public Ambiente(String nome, String descricao, Posicao posicao) {
+        this.nome = nome;
         this.descricao = descricao;
+        this.posicao = posicao;
+        this.saidas = new LinkedHashMap<String, Porta>();
+        item = null;
+        tesouro = null;
+        visitado = false;
     }
 
     /**
-     * Define as saidas do ambiente. Cada direcao ou leva a um
-     * outro ambiente ou eh null (nenhuma saida para la).
-     * @param norte A saida norte.
-     * @param leste A saida leste.
-     * @param sul A saida sul.
-     * @param oeste A saida oeste.
+     * Executa as acoes disparadas quando o jogador entra no ambiente.
+     * Na primeira visita, marca o ambiente como visitado e, caso haja um item,
+     * aciona o comportamento de descoberta do item.
+     *
+     * @param jogo A instancia atual do jogo.
+     * @return Mensagem resultante da descoberta do item, ou uma string vazia
+     *         caso o ambiente ja tenha sido visitado ou nao possua item.
      */
-    public void ajustarSaidas(Ambiente norte, Ambiente leste, Ambiente sul, Ambiente oeste) 
-    {
-        if(norte != null)
-            saidaNorte = norte;
-        if(leste != null)
-            saidaLeste = leste;
-        if(sul != null)
-            saidaSul = sul;
-        if(oeste != null)
-            saidaOeste = oeste;
+    public String aoEntrar(Jogo jogo) {
+        if (!visitado) {
+            visitado = true;
+            if (item != null) {
+                return item.aoDescobrir(jogo);
+            }
+        }
+        return "";
     }
 
     /**
+     * Adiciona uma saida ao ambiente, mantendo o nome original do vizinho
+     * para exibicao formatada.
+     *
+     * @param nomeVizinho Nome do ambiente vizinho (ex.: "Área de Serviço").
+     * @param porta       A porta que conecta este ambiente ao vizinho.
+     */
+    public void adicionarSaida(String nomeVizinho, Porta porta) {
+        if (nomeVizinho != null && porta != null) {
+            saidas.put(nomeVizinho, porta);
+        }
+    }
+
+    /**
+     * Normaliza um texto removendo acentos (diacriticos), convertendo
+     * para letras minusculas e removendo espacos extras nas extremidades.
+     *
+     * @param texto O texto a ser normalizado.
+     * @return O texto normalizado, ou uma string vazia caso a entrada seja null.
+     */
+    private String normalizar(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase()
+                .trim();
+    }
+
+    /**
+     * Busca a Porta correspondente ao nome digitado pelo jogador,
+     * ignorando maiusculas/minusculas e acentos.
+     *
+     * @param nomeDigitado Texto informado pelo jogador.
+     * @return A Porta correspondente, ou null se nao houver saida com esse nome.
+     */
+    public Porta getPorta(String nomeDigitado) {
+        String buscaNormalizada = normalizar(nomeDigitado);
+        for (Map.Entry<String, Porta> entrada : saidas.entrySet()) {
+            if (normalizar(entrada.getKey()).equals(buscaNormalizada)) {
+                return entrada.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Retorna o nome do ambiente.
+     *
+     * @return O nome do ambiente.
+     */
+    public String getNome() {
+        return nome;
+    }
+
+    /**
+     * Retorna a descricao do ambiente.
+     *
      * @return A descricao do ambiente.
      */
-    public String getDescricao()
-    {
+    public String getDescricao() {
         return descricao;
     }
 
     /**
-     * @return Retorna as saídas do Ambiente.
-    */
-    public Ambiente getSaidaNorte(){
-        return saidaNorte;
-    }
-    public Ambiente getSaidaSul(){
-        return saidaSul;
-    }
-    public Ambiente getSaidaLeste(){
-        return saidaLeste;
-    }
-    public Ambiente getSaidaOeste(){
-        return saidaOeste;
+     * Retorna os nomes das saidas disponiveis a partir deste ambiente.
+     *
+     * @return String formatada com os nomes das saidas disponiveis, separados por virgula.
+     */
+    public String getSaidas() {
+        return String.join(", ", saidas.keySet());
     }
 
     /**
-     * Funcao que retorna o ambiente que fica na direcao informada
-     * @param direcao A direcao que deseja ir
-     * @return O ambiente vizinho dessa direcao ou null caso nao
-     * haja saida
+     * Define o item presente neste ambiente.
+     *
+     * @param item O item a ser colocado no ambiente.
      */
-    public Ambiente getSaida(String direcao){
-        if(direcao.equals("norte")) return getSaidaNorte();
-        if(direcao.equals("leste")) return getSaidaLeste();
-        if(direcao.equals("sul")) return getSaidaSul();
-        if(direcao.equals("oeste")) return getSaidaOeste();
-        return null;
+    public void setItem(Item item) {
+        this.item = item;
+    }
+
+    /**
+     * Retorna o item presente neste ambiente.
+     *
+     * @return O item do ambiente, ou null caso nao haja item.
+     */
+    public Item getItem() {
+        return item;
+    }
+
+    /**
+     * Define o tesouro presente neste ambiente.
+     *
+     * @param tesouro O tesouro a ser colocado no ambiente.
+     */
+    public void setTesouro(Tesouro tesouro) {
+        this.tesouro = tesouro;
+    }
+
+    /**
+     * Retorna o tesouro presente neste ambiente.
+     *
+     * @return O tesouro do ambiente, ou null caso nao haja tesouro.
+     */
+    public Tesouro getTesouro() {
+        return tesouro;
+    }
+
+    /**
+     * Verifica se ha um tesouro neste ambiente.
+     *
+     * @return true se o ambiente contiver um tesouro, false caso contrario.
+     */
+    public boolean temTesouro() {
+        return tesouro != null;
+    }
+
+    /**
+     * Retorna a posicao do ambiente no mapa.
+     *
+     * @return A posicao do ambiente.
+     */
+    public Posicao getPosicao() {
+        return posicao;
     }
 }

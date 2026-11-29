@@ -32,8 +32,7 @@ public class Jogo
     /**
      * Cria todos os ambientes e liga as saidas deles
      */
-    private void criarAmbientes()
-    {
+    private void criarAmbientes(){
         Ambiente fora, anfiteatro, cantina, laboratorio, escritorio;
       
         // cria os ambientes
@@ -44,11 +43,14 @@ public class Jogo
         escritorio = new Ambiente("na sala de administracao dos computadores");
         
         // inicializa as saidas dos ambientes
-        fora.ajustarSaidas(null, anfiteatro, laboratorio, cantina);
-        anfiteatro.ajustarSaidas(null, null, null, fora);
-        cantina.ajustarSaidas(null, fora, null, null);
-        laboratorio.ajustarSaidas(fora, escritorio, null, null);
-        escritorio.ajustarSaidas(null, null, null, laboratorio);
+        fora.ajustarSaidas("norte", anfiteatro);
+        fora.ajustarSaidas("oeste", laboratorio);
+        fora.ajustarSaidas("leste", cantina);
+        anfiteatro.ajustarSaidas("sul", fora);
+        cantina.ajustarSaidas("oeste", fora);
+        laboratorio.ajustarSaidas("norte", fora);
+        laboratorio.ajustarSaidas("leste", escritorio);
+        escritorio.ajustarSaidas("oeste", laboratorio);
 
         ambienteAtual = fora;  // o jogo comeca do lado de fora
     }
@@ -74,8 +76,7 @@ public class Jogo
     /**
      * Imprime a mensagem de abertura para o jogador.
      */
-    private void imprimirBoasVindas()
-    {
+    private void imprimirBoasVindas(){
         System.out.println();
         System.out.println("Bem-vindo ao World of Zuul!");
         System.out.println("World of Zuul eh um novo jogo de aventura, incrivelmente chato.");
@@ -90,8 +91,7 @@ public class Jogo
      * @param comando O Comando a ser processado.
      * @return true se o comando finaliza o jogo.
      */
-    private boolean processarComando(Comando comando) 
-    {
+    private boolean processarComando(Comando comando){
         boolean querSair = false;
 
         if(comando.ehDesconhecido()) {
@@ -120,8 +120,7 @@ public class Jogo
      * Aqui nos imprimimos algo bobo e enigmatico e a lista de 
      * palavras de comando
      */
-    private void imprimirAjuda() 
-    {
+    private void imprimirAjuda(){
         System.out.println("Voce esta perdido. Voce esta sozinho. Voce caminha");
         System.out.println("pela universidade.");
         System.out.println();
@@ -133,8 +132,7 @@ public class Jogo
      * Tenta ir em uma direcao. Se existe uma saida entra no 
      * novo ambiente, caso contrario imprime mensagem de erro.
      */
-    private void irParaAmbiente(Comando comando) 
-    {
+    private void irParaAmbiente(Comando comando){
         if(!comando.temSegundaPalavra()) {
             // se nao ha segunda palavra, nao sabemos pra onde ir...
             System.out.println("Ir pra onde?");
@@ -144,7 +142,7 @@ public class Jogo
         String direcao = comando.getSegundaPalavra();
 
         // Tenta sair do ambiente atual
-        Ambiente proximoAmbiente = ambienteAtual.getSaida(direcao);
+        Ambiente proximoAmbiente = ambienteAtual.getAmbiente(direcao);
 
         if (proximoAmbiente == null) {
             System.out.println("Nao ha passagem!");
@@ -160,8 +158,7 @@ public class Jogo
      * se nos queremos realmente sair do jogo.
      * @return true, se este comando sai do jogo, false, caso contrario
      */
-    private boolean sair(Comando comando) 
-    {
+    private boolean sair(Comando comando){
         if(comando.temSegundaPalavra()) {
             System.out.println("Sair o que?");
             return false;
@@ -179,18 +176,7 @@ public class Jogo
         System.out.println("Voce esta " + ambienteAtual.getDescricao());
     
         System.out.print("Saidas: ");
-        if(ambienteAtual.getSaidaNorte()!= null) {
-            System.out.print("norte ");
-        }
-        if(ambienteAtual.getSaidaLeste() != null) {
-            System.out.print("leste ");
-        }
-        if(ambienteAtual.getSaidaSul() != null) {
-            System.out.print("sul ");
-        }
-        if(ambienteAtual.getSaidaOeste() != null) {
-            System.out.print("oeste ");
-        }
+        System.out.println(ambienteAtual.getSaidas());
         System.out.println();
     }
 }
