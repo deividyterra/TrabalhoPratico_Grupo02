@@ -1,182 +1,427 @@
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
 /**
- *  Essa eh a classe principal da aplicacao "World of Zull".
- *  "World of Zuul" eh um jogo de aventura muito simples, baseado em texto.
- *  Usuarios podem caminhar em um cenario. E eh tudo! Ele realmente
- *  precisa ser estendido para fazer algo interessante!
- * 
- *  Para jogar esse jogo, crie uma instancia dessa classe e chame o metodo
- *  "jogar".
- * 
- *  Essa classe principal cria e inicializa todas as outras: ela cria os
- *  ambientes, cria o analisador e comeca o jogo. Ela tambeme avalia e 
- *  executa os comandos que o analisador retorna.
- * 
+ * Essa eh a classe principal da aplicacao "World of Zuul".
+ * "World of Zuul" eh um jogo de aventura simples, baseado em texto.
+ *
+ * Esta classe cria e inicializa o mapa, os ambientes, as portas, o cacador,
+ * os sorteios iniciais e o gabarito. Tambem avalia e executa os comandos
+ * digitados pelo jogador, servindo de ponte com a interface grafica (GUI).
+ *
  * @author  Michael Kölling and David J. Barnes (traduzido por Julio Cesar Alves)
  * @version 2011.07.31 (2016.02.01)
  */
-
-public class Jogo 
-{
+public class Jogo {
     private Analisador analisador;
     private Ambiente ambienteAtual;
-        
-    /**
-     * Cria o jogo e incializa seu mapa interno.
-     */
-    public Jogo() 
-    {
-        criarAmbientes();
-        analisador = new Analisador();
-    }
+    private Cacador cacador;
+    private List<Porta> portas;
+    private List<String> dicasEncontradas;
+    private int tentativasRestantes;
+    private Random sorteador;
+    private boolean terminado;
+    private boolean venceu;
 
     /**
-     * Cria todos os ambientes e liga as saidas deles
+     * Cria o jogo e inicializa seu mapa interno, portas, cacador,
+     * sorteios iniciais (tentativas, durabilidade da chave, tesouro e dicas)
+     * e o arquivo de gabarito.
+     *
+     * @param leitorMapa Leitor ja carregado contendo os ambientes e portas do mapa.
      */
-    private void criarAmbientes(){
-        Ambiente fora, anfiteatro, cantina, laboratorio, escritorio;
-      
-        // cria os ambientes
-        fora = new Ambiente("do lado de fora da entrada principal de uma universidade");
-        anfiteatro = new Ambiente("no anfiteatro");
-        cantina = new Ambiente("na cantina do campus");
-        laboratorio = new Ambiente("no laboratorio de computacao");
-        escritorio = new Ambiente("na sala de administracao dos computadores");
-        
-        // inicializa as saidas dos ambientes
-        fora.ajustarSaidas("norte", anfiteatro);
-        fora.ajustarSaidas("oeste", laboratorio);
-        fora.ajustarSaidas("leste", cantina);
-        anfiteatro.ajustarSaidas("sul", fora);
-        cantina.ajustarSaidas("oeste", fora);
-        laboratorio.ajustarSaidas("norte", fora);
-        laboratorio.ajustarSaidas("leste", escritorio);
-        escritorio.ajustarSaidas("oeste", laboratorio);
+    public Jogo(LeitorMapa leitorMapa) {
+        this.analisador = new Analisador();
+        this.portas = new ArrayList<Porta>();
+        this.dicasEncontradas = new ArrayList<String>();
+        this.sorteador = new Random();
+        this.terminado = false;
+        this.venceu = false;
 
-        ambienteAtual = fora;  // o jogo comeca do lado de fora
-    }
-
-    /**
-     *  Rotina principal do jogo. Fica em loop ate terminar o jogo.
-     */
-    public void jogar() 
-    {            
-        imprimirBoasVindas();
-
-        // Entra no loop de comando principal. Aqui nos repetidamente lemos
-        // comandos e os executamos ate o jogo terminar.
-                
-        boolean terminado = false;
-        while (! terminado) {
-            Comando comando = analisador.pegarComando();
-            terminado = processarComando(comando);
+        // 1. Criar ambientes em um mapa temporario
+        Map<String, Ambiente> mapaAmbientes = new LinkedHashMap<String, Ambiente>();
+        for (Map.Entry<String, Posicao> entrada : leitorMapa.getAmbientes().entrySet()) {
+            String nome = entrada.getKey();
+            Posicao posicao = entrada.getValue();
+            Ambiente ambiente = new Ambiente(nome, "em " + nome, posicao);
+            mapaAmbientes.put(nome, ambiente);
         }
-        System.out.println("Obrigado por jogar. Ate mais!");
+
+        // Criar portas, registrar nos dois ambientes ligados e adicionar a lista
+        for (String[] ligacao : leitorMapa.getPortas()) {
+            Ambiente ambA = mapaAmbientes.get(ligacao[0]);
+            Ambiente ambB = mapaAmbientes.get(ligacao[1]);
+
+            if (ambA != null && ambB != null) {
+                Porta porta = new Porta(ambA, ambB);
+                ambA.adicionarSaida(ambB.getNome(), porta);
+                ambB.adicionarSaida(ambA.getNome(), porta);
+                portas.add(porta);
+            }
+        }
+
+        // 2. Definir inicio
+        this.ambienteAtual = mapaAmbientes.get(LeitorMapa.AMBIENTE_INICIAL);
+        this.cacador = new Cacador(ambienteAtual.getPosicao());
+
+        // 3. Realizar os sorteios iniciais
+        this.tentativasRestantes = 10 + sorteador.nextInt(21); // 10 a 30 (inclusive)
+
+        int durabilidade = ChaveMestra.DURABILIDADE_MINIMA
+                + sorteador.nextInt(ChaveMestra.DURABILIDADE_MAXIMA - ChaveMestra.DURABILIDADE_MINIMA + 1);
+
+        List<Ambiente> listaAmbientes = new ArrayList<Ambiente>(mapaAmbientes.values());
+
+        // Sorteia o ambiente do Tesouro
+        Ambiente ambienteTesouro = listaAmbientes.get(sorteador.nextInt(listaAmbientes.size()));
+        ambienteTesouro.setTesouro(new Tesouro());
+
+        // Sorteia 3 ambientes distintos entre si para Chave Mestra e duas Dicas
+        Collections.shuffle(listaAmbientes, sorteador);
+        Ambiente localChave = listaAmbientes.get(0);
+        Ambiente localDica1 = listaAmbientes.get(1);
+        Ambiente localDica2 = listaAmbientes.get(2);
+
+        localChave.setItem(new ChaveMestra(durabilidade));
+
+        // Lista de ambientes diferentes do tesouro para sortear o alvo X de cada dica
+        List<Ambiente> ambientesSemTesouro = new ArrayList<Ambiente>();
+        for (Ambiente amb : listaAmbientes) {
+            if (!amb.getNome().equals(ambienteTesouro.getNome())) {
+                ambientesSemTesouro.add(amb);
+            }
+        }
+
+        Collections.shuffle(ambientesSemTesouro, sorteador);
+        Ambiente dica1NaoEsta = ambientesSemTesouro.get(0);
+        Ambiente dica2NaoEsta = ambientesSemTesouro.get(1);
+
+        localDica1.setItem(new Dica(dica1NaoEsta.getNome()));
+        localDica2.setItem(new Dica(dica2NaoEsta.getNome()));
+
+        // 4. Gravar o gabarito
+        Gabarito gabarito = new Gabarito();
+        gabarito.definir("tesouro", ambienteTesouro.getNome());
+        gabarito.definir("tentativas", tentativasRestantes);
+        gabarito.definir("durabilidade", durabilidade);
+        gabarito.definir("localChave", localChave.getNome());
+        gabarito.definir("localDica1", localDica1.getNome());
+        gabarito.definir("dica1NaoEsta", dica1NaoEsta.getNome());
+        gabarito.definir("localDica2", localDica2.getNome());
+        gabarito.definir("dica2NaoEsta", dica2NaoEsta.getNome());
+        gabarito.gravar();
+    }
+
+    // =========================================================================
+    // Metodos publicos (ponte com os Items e com a GUI)
+    // =========================================================================
+
+    /**
+     * Registra uma nova dica encontrada pelo jogador.
+     *
+     * @param textoDica O texto da dica descoberta.
+     */
+    public void adicionarDica(String textoDica) {
+        dicasEncontradas.add(textoDica);
     }
 
     /**
-     * Imprime a mensagem de abertura para o jogador.
+     * Retorna a instancia do cacador controlado pelo jogador.
+     *
+     * @return A instancia do cacador.
      */
-    private void imprimirBoasVindas(){
-        System.out.println();
-        System.out.println("Bem-vindo ao World of Zuul!");
-        System.out.println("World of Zuul eh um novo jogo de aventura, incrivelmente chato.");
-        System.out.println("Digite 'ajuda' se voce precisar de ajuda.");
-        System.out.println();
-        
-        exibirLocalizacaoAtual();
+    public Cacador getCacador() {
+        return cacador;
     }
 
     /**
-     * Dado um comando, processa-o (ou seja, executa-o)
-     * @param comando O Comando a ser processado.
-     * @return true se o comando finaliza o jogo.
+     * Retorna o numero de tentativas restantes para abrir portas.
+     *
+     * @return Quantidade de tentativas restantes.
      */
-    private boolean processarComando(Comando comando){
-        boolean querSair = false;
+    public int getTentativasRestantes() {
+        return tentativasRestantes;
+    }
 
-        if(comando.ehDesconhecido()) {
-            System.out.println("Eu nao entendi o que voce disse...");
-            return false;
+    /**
+     * Retorna a lista de dicas ja encontradas pelo jogador.
+     *
+     * @return Lista com os textos das dicas encontradas.
+     */
+    public List<String> getDicasEncontradas() {
+        return dicasEncontradas;
+    }
+
+    /**
+     * Retorna o ambiente em que o jogador se encontra atualmente.
+     *
+     * @return O ambiente atual.
+     */
+    public Ambiente getAmbienteAtual() {
+        return ambienteAtual;
+    }
+
+    /**
+     * Indica se a partida ja foi encerrada.
+     *
+     * @return {@code true} se a partida terminou, {@code false} caso contrario.
+     */
+    public boolean isTerminado() {
+        return terminado;
+    }
+
+    /**
+     * Indica se o jogador venceu a partida.
+     *
+     * @return {@code true} se o jogador venceu, {@code false} caso contrario.
+     */
+    public boolean isVenceu() {
+        return venceu;
+    }
+
+    /**
+     * Retorna a durabilidade atual da chave mestra do cacador.
+     *
+     * @return A durabilidade da chave, ou {@code -1} se o cacador ainda nao a encontrou.
+     */
+    public int getDurabilidadeChave() {
+        if (cacador.temChave()) {
+            return cacador.getChave().getDurabilidade();
+        }
+        return -1;
+    }
+
+    /**
+     * Retorna a mensagem inicial de boas-vindas, a localizacao atual
+     * e o resultado da primeira visita ao ambiente inicial.
+     *
+     * @return Texto de abertura do jogo.
+     */
+    public String obterBoasVindas() {
+        StringBuilder texto = new StringBuilder();
+        texto.append("Bem-vindo ao Mundo de Zuul!\n");
+        texto.append("Voce eh um cacador de tesouros em uma casa mal-assombrada.\n");
+        texto.append("Digite 'ajuda' se voce precisar de ajuda.\n\n");
+        texto.append(exibirLocalizacaoAtual());
+
+        String descoberta = ambienteAtual.aoEntrar(this);
+        if (descoberta != null && !descoberta.isEmpty()) {
+            texto.append("\n").append(descoberta);
+        }
+
+        return texto.toString();
+    }
+
+    /**
+     * Recebe a linha digitada pelo usuario, interpreta o comando e retorna
+     * a resposta correspondente. Caso a partida ja tenha terminado, retorna
+     * um aviso de encerramento.
+     *
+     * @param linha Texto digitado pelo jogador.
+     * @return Mensagem resultante da execucao do comando.
+     */
+    public String processarComando(String linha) {
+        if (terminado) {
+            return "A partida ja acabou. Reinicie o jogo para jogar novamente.";
+        }
+
+        Comando comando = analisador.pegarComando(linha);
+
+        if (comando.ehDesconhecido()) {
+            return "Eu nao entendi o que voce disse...";
         }
 
         String palavraDeComando = comando.getPalavraDeComando();
-        if (palavraDeComando.equals("ajuda")) {
-            imprimirAjuda();
-        }
-        else if (palavraDeComando.equals("ir")) {
-            irParaAmbiente(comando);
-        }
-        else if (palavraDeComando.equals("sair")) {
-            querSair = sair(comando);
+        if (palavraDeComando.equals("ir")) {
+            return irParaAmbiente(comando);
+        } else if (palavraDeComando.equals("usar")) {
+            return usarChave(comando);
+        } else if (palavraDeComando.equals("explodir")) {
+            return explodir(comando);
+        } else if (palavraDeComando.equals("ajuda")) {
+            return obterAjuda();
+        } else if (palavraDeComando.equals("sair")) {
+            return sair(comando);
         }
 
-        return querSair;
+        return "Eu nao entendi o que voce disse...";
     }
 
-    // Implementacoes dos comandos do usuario
+    // =========================================================================
+    // Regras dos comandos (metodos privados)
+    // =========================================================================
 
     /**
-     * Printe informacoes de ajuda.
-     * Aqui nos imprimimos algo bobo e enigmatico e a lista de 
-     * palavras de comando
+     * Executa o comando {@code ir <destino>}. Consome uma tentativa ao tentar
+     * abrir uma porta existente, re-sorteia todas as portas do mapa e verifica
+     * se as tentativas acabaram.
+     *
+     * @param comando O comando contendo o nome do ambiente de destino.
+     * @return Mensagem com o resultado da movimentacao ou erro.
      */
-    private void imprimirAjuda(){
-        System.out.println("Voce esta perdido. Voce esta sozinho. Voce caminha");
-        System.out.println("pela universidade.");
-        System.out.println();
-        System.out.println("Suas palavras de comando sao:");
-        System.out.println(analisador.getComandosValidos());
+    private String irParaAmbiente(Comando comando) {
+        if (!comando.temArgumento()) {
+            return "Ir para onde?";
+        }
+
+        String destino = comando.getArgumento();
+        Porta porta = ambienteAtual.getPorta(destino);
+
+        if (porta == null) {
+            return "Não há passagem!";
+        }
+
+        tentativasRestantes--;
+        boolean abriu = porta.tentarAbrir();
+        reSortearPortas();
+
+        StringBuilder resposta = new StringBuilder();
+
+        if (abriu) {
+            ambienteAtual = porta.getOutroLado(ambienteAtual);
+            cacador.setPosicaoDestino(ambienteAtual.getPosicao());
+            resposta.append(exibirLocalizacaoAtual());
+
+            String descoberta = ambienteAtual.aoEntrar(this);
+            if (descoberta != null && !descoberta.isEmpty()) {
+                resposta.append("\n").append(descoberta);
+            }
+        } else {
+            resposta.append("A porta para ").append(destino).append(" estava emperrada!");
+        }
+
+        if (tentativasRestantes <= 0 && !terminado) {
+            terminado = true;
+            venceu = false;
+            resposta.append("\n\nSuas tentativas acabaram! Voce perdeu o jogo.");
+        }
+
+        return resposta.toString();
     }
 
-    /** 
-     * Tenta ir em uma direcao. Se existe uma saida entra no 
-     * novo ambiente, caso contrario imprime mensagem de erro.
+    /**
+     * Executa o comando {@code usar chave <destino>}. Abre a porta indicada
+     * usando a chave mestra sem consumir tentativas e sem re-sortear as portas.
+     *
+     * @param comando O comando contendo o item ("chave") e o destino.
+     * @return Mensagem com o resultado do uso da chave ou orientacao de erro.
      */
-    private void irParaAmbiente(Comando comando){
-        if(!comando.temSegundaPalavra()) {
-            // se nao ha segunda palavra, nao sabemos pra onde ir...
-            System.out.println("Ir pra onde?");
-            return;
+    private String usarChave(Comando comando) {
+        if (!comando.temArgumento()) {
+            return "Uso incorreto. Tente: usar chave <destino>";
         }
 
-        String direcao = comando.getSegundaPalavra();
+        String argumento = comando.getArgumento().trim();
+        String[] partes = argumento.split("\\s+", 2);
 
-        // Tenta sair do ambiente atual
-        Ambiente proximoAmbiente = ambienteAtual.getAmbiente(direcao);
-
-        if (proximoAmbiente == null) {
-            System.out.println("Nao ha passagem!");
+        if (partes.length < 2 || !partes[0].equalsIgnoreCase("chave") || partes[1].trim().isEmpty()) {
+            return "Uso incorreto. Tente: usar chave <destino>";
         }
-        else {
-            ambienteAtual = proximoAmbiente;
-            exibirLocalizacaoAtual();
+
+        if (!cacador.temChaveUtilizavel()) {
+            return "Voce nao possui uma chave mestra ou ela ja quebrou!";
+        }
+
+        String destino = partes[1].trim();
+        Porta porta = ambienteAtual.getPorta(destino);
+
+        if (porta == null) {
+            return "Não há passagem!";
+        }
+
+        porta.abrirComChave();
+        cacador.getChave().usar();
+
+        ambienteAtual = porta.getOutroLado(ambienteAtual);
+        cacador.setPosicaoDestino(ambienteAtual.getPosicao());
+
+        StringBuilder resposta = new StringBuilder();
+        resposta.append("Voce usou a chave mestra para abrir a porta.\n");
+        resposta.append(exibirLocalizacaoAtual());
+
+        String descoberta = ambienteAtual.aoEntrar(this);
+        if (descoberta != null && !descoberta.isEmpty()) {
+            resposta.append("\n").append(descoberta);
+        }
+
+        return resposta.toString();
+    }
+
+    /**
+     * Executa o comando {@code explodir}. Consome a carga explosiva do cacador,
+     * encerra a partida e define vitoria ou derrota conforme a presenca do
+     * tesouro no ambiente atual.
+     *
+     * @param comando O comando digitado pelo jogador.
+     * @return Mensagem de vitoria, derrota ou erro de uso.
+     */
+    private String explodir(Comando comando) {
+        if (comando.temArgumento()) {
+            return "Explodir o quê?";
+        }
+
+        if (!cacador.usarCarga()) {
+            return "Voce ja usou sua unica carga explosiva!";
+        }
+
+        terminado = true;
+
+        if (ambienteAtual.temTesouro()) {
+            venceu = true;
+            return ambienteAtual.getTesouro().getMensagemRecuperacao()
+                    + "\nParabens! Voce encontrou o tesouro e venceu o jogo!";
+        } else {
+            venceu = false;
+            return "BUM! Voce detonou a carga, mas o tesouro nao estava aqui. Voce perdeu o jogo!";
         }
     }
 
-    /** 
-     * "Sair" foi digitado. Verifica o resto do comando pra ver
-     * se nos queremos realmente sair do jogo.
-     * @return true, se este comando sai do jogo, false, caso contrario
+    /**
+     * Executa o comando {@code ajuda}, listando os comandos validos do jogo.
+     *
+     * @return Texto de ajuda com os comandos disponiveis.
      */
-    private boolean sair(Comando comando){
-        if(comando.temSegundaPalavra()) {
-            System.out.println("Sair o que?");
-            return false;
+    private String obterAjuda() {
+        return "Voce esta explorando a casa em busca do tesouro.\n"
+                + "Suas palavras de comando sao:\n"
+                + analisador.getComandosValidos();
+    }
+
+    /**
+     * Executa o comando {@code sair}. Encerra a partida caso nao haja argumento.
+     *
+     * @param comando O comando digitado pelo jogador.
+     * @return Mensagem de despedida ou aviso de uso incorreto.
+     */
+    private String sair(Comando comando) {
+        if (comando.temArgumento()) {
+            return "Sair o quê?";
         }
-        else {
-            return true;  // sinaliza que nos queremos sair
+        terminado = true;
+        venceu = false;
+        return "Obrigado por jogar. Ate mais!";
+    }
+
+    /**
+     * Re-sorteia o estado (funcionando ou emperrada) de todas as portas do mapa.
+     */
+    private void reSortearPortas() {
+        for (Porta porta : portas) {
+            porta.sortearEstado();
         }
     }
 
-    /** 
-     * Utilizado para exibir onde o jogador está, e quais as saidas
-     * possiveis ele tem, exibindo na tela a localizacao e as saidas
+    /**
+     * Monta o texto com a descricao da localizacao atual e suas saidas disponiveis.
+     *
+     * @return String formatada com o ambiente atual e suas saidas.
      */
-    private void exibirLocalizacaoAtual(){
-        System.out.println("Voce esta " + ambienteAtual.getDescricao());
-    
-        System.out.print("Saidas: ");
-        System.out.println(ambienteAtual.getSaidas());
-        System.out.println();
+    private String exibirLocalizacaoAtual() {
+        return "Voce esta " + ambienteAtual.getDescricao() + ".\n"
+                + "Saidas: " + ambienteAtual.getSaidas();
     }
 }
